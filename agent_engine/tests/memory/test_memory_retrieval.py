@@ -19,32 +19,35 @@ from agent_engine.memory import (
 )
 
 
+
 class FakeEmbeddingProvider:
     """Deterministic embedding provider for tests; no Ollama required."""
 
     def __init__(self):
         self.dimensions = 4
+        self._model = "fake-embedding-model"
 
-    def embed(self, texts):
-        """Return simple deterministic vectors for the supplied texts."""
-        vectors = []
+    @property
+    def model_name(self):
+        return self._model
 
-        for text in texts:
-            text = text.lower()
-            vector = [
-                float("robot" in text or "arduino" in text),
-                float("python" in text or "programming" in text),
-                float("memory" in text or "recall" in text),
-                float("database" in text or "sqlite" in text),
-            ]
+    def embed(self, text: str) -> list[float]:
+        """Return one flat deterministic embedding vector."""
 
-            # Avoid zero-length vectors.
-            if not any(vector):
-                vector = [0.1, 0.1, 0.1, 0.1]
+        text = text.lower()
 
-            vectors.append(vector)
+        vector = [
+            float("robot" in text or "arduino" in text),
+            float("python" in text or "programming" in text),
+            float("memory" in text or "recall" in text),
+            float("database" in text or "sqlite" in text),
+        ]
 
-        return vectors
+        if not any(vector):
+            vector = [0.1, 0.1, 0.1, 0.1]
+
+        return vector
+
 
 
 @pytest.fixture
@@ -244,6 +247,7 @@ def test_search_excludes_inactive_memories(memory_system):
 
     repository.update(
         record.memory_id,
+        is_active=False,
     )
 
     response = retriever.search("robotics", top_k=10)
@@ -306,7 +310,7 @@ def test_search_handles_empty_database(memory_system):
 
     response = retriever.search("robotics", top_k=5)
 
-    assert response.results == []
+    assert response.results == ()
 
 
 def test_search_rejects_invalid_top_k(memory_system):

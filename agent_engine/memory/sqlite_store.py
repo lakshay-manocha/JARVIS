@@ -34,9 +34,9 @@ class SQLiteMemoryStore:
         # Keep the remainder of your existing initialization logic.
 
         configured_path = (
-            database_path
-            or os.getenv("JARVIS_MEMORY_DB_PATH")
-            or DEFAULT_DB_PATH
+            selected_path
+            if selected_path is not None
+            else os.getenv("JARVIS_MEMORY_DB_PATH") or DEFAULT_DB_PATH
         )
 
         self.database_path = str(configured_path)

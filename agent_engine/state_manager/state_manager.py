@@ -49,6 +49,7 @@ from agent_engine.contracts.task_status import TaskRuntimeState
 from agent_engine.state_manager.state_checkpoint import StateCheckpoint
 from agent_engine.state_manager.state_history import StateHistoryEntry
 from agent_engine.state_manager.state_transitions import (
+    InvalidStateTransitionError,
     StateTransitionPolicy,
 )
 
@@ -595,27 +596,15 @@ class StateManager:
         )
 
         return checkpoint
-    
+
     def resume_task(
-        self,
-        task_id: int,
+            self,
+            task_id: int,
     ) -> TaskRuntimeState:
         """
         Resume a paused task from its latest checkpoint.
 
-        The latest checkpoint is used to restore the runtime fields captured
-        immediately before the task was paused.
-
-        The checkpoint's status is intentionally not restored. The task must
-        transition through:
-
-            PAUSED -> RUNNING
-
-        using the normal state transition policy.
-
-        Returns:
-            TaskRuntimeState:
-                The resumed runtime state.
+        Only PAUSED tasks may be resumed.
 
         Raises:
             KeyError:
@@ -627,13 +616,23 @@ class StateManager:
 
         state = self.get_state(task_id)
 
+        # Resume is a specific operation, not a general transition to RUNNING.
+        if state.status != ExecutionStatus.PAUSED:
+            raise InvalidStateTransitionError(
+                f"Cannot resume task {task_id}: "
+                f"current state is {state.status.value}, expected PAUSED."
+            )
+
+        # Validate the actual resume transition.
         StateTransitionPolicy.validate_transition(
             state.status,
             ExecutionStatus.RUNNING,
         )
 
+        # Retrieve the checkpoint only after validating the state.
         checkpoint = self.get_checkpoint(task_id)
 
+        # Restore runtime fields from the checkpoint.
         state.retry_count = checkpoint.retry_count
         state.progress = checkpoint.progress
         state.started_at = checkpoint.started_at
@@ -642,6 +641,7 @@ class StateManager:
         state.error_message = checkpoint.error_message
         state.error_code = checkpoint.error_code
 
+        # Complete the transition and record history.
         self.set_state(
             task_id,
             ExecutionStatus.RUNNING,

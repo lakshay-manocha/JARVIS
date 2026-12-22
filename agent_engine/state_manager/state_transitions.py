@@ -43,7 +43,6 @@ class StateTransitionPolicy:
         # -------------------------------------------------------------------------
         ExecutionStatus.PENDING: frozenset({
             ExecutionStatus.READY,
-            ExecutionStatus.RUNNING,
             ExecutionStatus.CANCELLED,
             ExecutionStatus.STOPPED,
         }),
